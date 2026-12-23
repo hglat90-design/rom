@@ -1,5 +1,16 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<!-- ✅✅✅ v54F مكان الرفع الرسمي — فيديو الحالة والفيديوهات والخطوط على سيرفر فيسي (طلب المالك:
+     «اريد رفع على مكان رفع وليس مباشر على فايربيس كما في سابق»):
+     🎬 فيديو الحالة + إرسال الفيديو في الدردشة العامة والخاصة ← POST /api/upload-reports
+        على سيرفر فيسي نفسه (نفس مكان رفع التطبيق الرئيسي v90/v91) — ملف خام بنسبة تقدم
+        حقيقية أثناء الرفع + رابط مطلق يُقدَّم من /uploads — الفيديو حتى 60 ميجابايت
+     🔑 مفتاح الرفع upk تُصدره بوابة /vr-gate لكل جهاز يفتح من العنوان الرسمي ويُجدد
+        تلقائياً مع كل فحص (كل 8 دقائق) — بلا أي إعداد يدوي
+     🖼 الصور كما هي في v53F: جسر Firebase RTDB الخفيف (تعمل حتى لو السيرفر مغلق)
+     🎞 Firebase Storage صار خطة احتياطية أخيرة فقط إن كان السيرفر متصلاً والسلة مفعّلة
+     --- فوق كل مزايا v53F وv52F وv51F دون أي تغيير فيها
+-->
 <!-- ✅✅✅ v51F KingEyeAndMarks — العين الملكية + العلامة السرية في تطبيق البلاغات (طلب المالك — نفس نظام فيسي برو v81 بالضبط):
      ✅✅✅ v51F — ترقية كشف الحسابات بنفس أنظمة النسخة الرئيسية v81 حرفياً:
        👁 كل ملف مستخدم وجهاز وزائر في كشف الحسابات يُظهر بصمة جهازه وعناوين IP الخاصة به
@@ -2253,7 +2264,7 @@
 <script>
 /* ================================================================================
    ✅✅✅ (v52F) درع النسخ — بوابة الأصل الرسمي  |  v52F CopyShieldMandatoryPwd
-   ✅✅✅ (v53F) جسر الوسائط المدمج | v53F FirebaseMediaBridge — صور عبر Firebase RTDB + فيديو/خطوط عبر Firebase Storage
+   ✅✅✅ (v54F) جسر الوسائط + مكان الرفع الرسمي | v54F MediaBridge+ServerUpload — صور عبر Firebase RTDB + فيديو/خطوط على سيرفر فيسي
    أي نسخة من التطبيق (ملف محفوظ / استضافة أخرى / متصفح آخر) تموت فوراً:
      1) فحص فوري: بروتوكول file: أو مضيف غير رسمي → شاشة «نسخة غير مصرح بها» وإيقاف كامل
      2) تحقق حي من السيرفر (/vr-gate) عند الفتح ثم كل 8 دقائق — النسخ تفشل دائماً
@@ -2261,6 +2272,7 @@
    ================================================================================ */
 (function () {
     var VR_HOST = /*__VR_HOST__*/"";
+    try { window.__vrHostLive = VR_HOST; } catch (e) {}   /* (v54F) عنوان السيرفر الحقيقي لمكان الرفع */
     function vrDead(msg) {
         try {
             var off = (location.protocol.indexOf('http') === 0 && VR_HOST) ? (location.protocol + '//' + VR_HOST + '/reports') : '/reports';
@@ -2277,7 +2289,7 @@
             var r = await fetch(base + '/vr-gate?_=' + Date.now(), { cache: 'no-store' });
             if (r.status === 404) return true;   /* توافق: سيرفر بلا بوابة — الفحوص الفورية تحمي */
             var j = null; try { j = await r.json(); } catch (e) {}
-            if (j && j.ok) { try { localStorage.setItem('vr_gate_ok', String(Date.now())); } catch (e) {} return true; }
+            if (j && j.ok) { try { localStorage.setItem('vr_gate_ok', String(Date.now())); if (j.upk) localStorage.setItem('vr_upk', String(j.upk)); } catch (e) {} return true; }   /* (v54F) حفظ مفتاح الرفع upk */
             return false;
         } catch (e) {
             try { var t = Number(localStorage.getItem('vr_gate_ok') || 0); if (t && Date.now() - t < 15 * 60 * 1000) return true; } catch (e2) {}
@@ -2292,7 +2304,7 @@
         /* كود الملك: تحقق متأخر مع الكود — يفتح الجهاز الخاص 30 يوماً حتى على نسخة أو APK */
         var vrKb = VR_HOST ? ((location.protocol.indexOf('https') === 0) ? 'https://' + VR_HOST : 'http://' + VR_HOST) : '';
         window.__vrGateReady = fetch(vrKb + '/vr-gate?vrk=' + encodeURIComponent(vrQk), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
-            if (j && j.ok && j.pass) { try { localStorage.setItem('vr_pass', String(j.exp || (Date.now() + 30 * 24 * 3600 * 1000))); } catch (e) {} return true; }
+            if (j && j.ok && j.pass) { try { localStorage.setItem('vr_pass', String(j.exp || (Date.now() + 30 * 24 * 3600 * 1000))); if (j.upk) localStorage.setItem('vr_upk', String(j.upk)); } catch (e) {} return true; }   /* (v54F) حفظ مفتاح الرفع upk */
             vrDead('كود الملك غير صحيح.'); return false;
         }).catch(function () { vrDead('تعذر التحقق من كود الملك — تأكد من الاتصال بالسيرفر.'); return false; });
     } else if ((vrProtoBad || vrHostBad) && !vrPassOk) {
@@ -2320,22 +2332,22 @@ if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
 /* ================================================================================
-   ✅✅✅ (v53F) جسر الوسائط المدمج | v53F FirebaseMediaBridge
-   سحابة Cloudinary القديمة معطّلة نهائياً — الرفع الآن من داخل التطبيق بلا أي سيرفر:
+   ✅✅✅ (v54F) جسر الوسائط المدمج + مكان الرفع الرسمي | v54F MediaBridge+ServerUpload
    ① الصور: ضغط تلقائي داخل الجهاز (حتى 1600px) ثم تخزين في Firebase RTDB عقدة media/
       — يُرجع مرجعاً خفيفاً fbmedia://media/<مفتاح> فتبقى قاعدة البيانات خفيفة وسريعة
-   ② الفيديو والخطوط: Firebase Storage تلقائياً إن كانت سلة التخزين مفعّلة،
-      وإلا رسالة واضحة تشرح المطلوب
+   ② الفيديو (الحالة + الدردشة العامة والخاصة) والخطوط: مكان الرفع الرسمي على سيرفر فيسي
+      POST /api/upload-reports — ملف خام بنسبة تقدم حقيقية + مفتاح upk يُجدد تلقائياً
+      — وإن لم يصل السيرفر: Firebase Storage إن كانت السلة مفعّلة، وإلا رسالة واضحة
    ③ عارض ذكي (MutationObserver) يحوّل fbmedia:// إلى الصورة الحقيقية في كل مواضع
       العرض (الدردشة/الحالات/الخاص/الأفاتار/خلفيات الدردشة/العارض) مع ذاكرة جلسة
    ④ صور Cloudinary القديمة الميتة تُستبدل تلقائياً بلوحة «الوسائط غير متاحة»
    ================================================================================ */
 function fbStorageErrMsg(e) {
     const c = String((e && (e.code || e.message)) || '');
-    if (c.indexOf('storage/unauthorized') >= 0) return 'قواعد التخزين تمنع الرفع — فعّل قواعد Storage كما في تعليمات v53F';
+    if (c.indexOf('storage/unauthorized') >= 0) return 'قواعد التخزين تمنع الرفع — فعّل قواعد Storage كما في تعليمات v54F';
     if (c.indexOf('storage/canceled') >= 0) return 'تم إلغاء الرفع';
     if (c.indexOf('storage/retry-limit') >= 0 || c.indexOf('storage/network') >= 0 || c.indexOf('network error') >= 0) return 'انقطع الاتصال أثناء الرفع — تحقق من الإنترنت وحاول مجدداً';
-    if (c.indexOf('storage/bucket-not-found') >= 0 || c.indexOf('bucket') >= 0) return 'سلة التخزين غير مفعّلة في مشروع Firebase — الصور تعمل عبر الجسر، والفيديو يحتاج تفعيل Storage';
+    if (c.indexOf('storage/bucket-not-found') >= 0 || c.indexOf('bucket') >= 0) return 'سلة Firebase Storage غير مفعّلة — الفيديو والخطوط يُرفعان على مكان الرفع في سيرفر فيسي، والصور تعمل عبر الجسر';
     if (c.indexOf('storage/quota') >= 0) return 'انتهت حصة التخزين المجانية';
     if (c.indexOf('storage/invalid') >= 0) return 'صيغة الملف غير مدعومة للتخزين';
     return (e && e.message) || 'خطأ غير معروف';
@@ -2413,15 +2425,22 @@ function compressImageForBridge(f) {
 async function uploadMediaFB(f, onProg) {
     if (!f) throw new Error('لا يوجد ملف');
     const isVid = (f.type || '').indexOf('video') === 0;
-    if (isVid && !window.__fsDead) {
-        try {
-            const safe = ((f.name || 'media').replace(/[^\w.\-]/g, '_')).slice(-40);
-            const path = 'reports_media/video/' + Date.now() + '_' + Math.floor(Math.random() * 1000000) + '_' + safe;
-            const snap = await firebase.storage().ref().child(path).put(f, { contentType: f.type || 'video/mp4' });
-            return await snap.ref.getDownloadURL();
-        } catch (e) { if (classifyFsErr(e) === 'soft') throw new Error(fbStorageErrMsg(e)); window.__fsDead = true; }
+    /* ✅✅ (v54F) الفيديو أولاً على مكان الرفع الرسمي في سيرفر فيسي — طلب المالك:
+       «اريد رفع على مكان رفع وليس مباشر على فايربيس كما في سابق» — Firebase Storage
+       صار احتياطاً أخيراً فقط إن وصل السيرفر وكانت السلة مفعّلة */
+    if (isVid) {
+        if (f.size > 60 * 1024 * 1024) throw new Error('🎬 حد الفيديو 60 ميجابايت — اختر مقطعاً أصغر ثم أعد المحاولة');
+        try { return await uploadToServer(f, onProg); } catch (se) { window.__rpSrvLastErr = String((se && se.message) || se); }
+        if (!window.__fsDead) {
+            try {
+                const safe = ((f.name || 'media').replace(/[^\w.\-]/g, '_')).slice(-40);
+                const path = 'reports_media/video/' + Date.now() + '_' + Math.floor(Math.random() * 1000000) + '_' + safe;
+                const snap = await firebase.storage().ref().child(path).put(f, { contentType: f.type || 'video/mp4' });
+                return await snap.ref.getDownloadURL();
+            } catch (e) { if (classifyFsErr(e) === 'soft') throw new Error(fbStorageErrMsg(e)); window.__fsDead = true; }
+        }
+        throw new Error('🎬 الفيديو يُرفع على مكان الرفع في سيرفر فيسي — لم أصل للسيرفر الآن. افتح التطبيق من العنوان الرسمي http://2.29.113.169:3002/reports وتأكد من الاتصال ثم أعد المحاولة');
     }
-    if (isVid) throw new Error('🎬 الفيديو يحتاج تفعيل Firebase Storage في مشروع Firebase — الصور تعمل الآن عبر الجسر المدمج');
     if (!window.__fsDead && (f.type || '').indexOf('image') === 0) {
         try {
             const safe = ((f.name || 'image').replace(/[^\w.\-]/g, '_')).slice(-40);
@@ -2440,6 +2459,8 @@ async function uploadMediaFB(f, onProg) {
 }
 async function uploadFontFB(f) {
     if (!f) throw new Error('لا يوجد ملف');
+    /* ✅ (v54F) الخطوط أولاً على مكان الرفع الرسمي في سيرفر فيسي */
+    try { return await uploadToServer(f); } catch (se) { window.__rpSrvLastErr = String((se && se.message) || se); }
     if (!window.__fsDead) {
         try {
             const safe = ((f.name || 'font').replace(/[^\w.\-]/g, '_')).slice(-50);
@@ -2448,7 +2469,91 @@ async function uploadFontFB(f) {
             return await snap.ref.getDownloadURL();
         } catch (e) { if (classifyFsErr(e) === 'soft') throw new Error(fbStorageErrMsg(e)); window.__fsDead = true; }
     }
-    throw new Error('🔤 رفع الخطوط يحتاج تفعيل Firebase Storage في مشروع Firebase — الصور تعمل عادي عبر الجسر');
+    throw new Error('🔤 الخطوط تُرفع على مكان الرفع في سيرفر فيسي — لم أصل للسيرفر الآن. افتح التطبيق من العنوان الرسمي ثم أعد المحاولة');
+}
+/* ================================================================================
+   ✅✅✅ (v54F) مكان الرفع الرسمي على سيرفر فيسي — POST /api/upload-reports
+   موجود في سيرفر v91 ويستعمله التطبيق الرئيسي بنفس الطريقة — الملف يُرسل خاماً
+   (raw) بنسبة تقدم حقيقية ويُحفظ في public/uploads ويُقدَّم بروابط مطلقة من /uploads
+   المفتاح: upk تُصدره بوابة /vr-gate مع كل فحص (يُجدد كل 8 دقائق) أو كود الملك vrk
+   الفيديو حتى 60م — الخطوط حتى 10م — الصور تبقى على جسر Firebase الخفيف
+   ================================================================================ */
+function rpUploadToken() {
+    let u = '', k = '';
+    try { u = localStorage.getItem('vr_upk') || ''; } catch (e) {}
+    try { k = localStorage.getItem('vrk') || ''; } catch (e) {}
+    if (u) return { h: 'x-upk', v: u };
+    if (k) return { h: 'x-vrk', v: k };
+    return { h: 'x-upk', v: '' };
+}
+function rpSrvCandidates() {
+    const list = [];
+    try { const c = localStorage.getItem('rp_srv_base'); if (c) list.push(c); } catch (e) {}
+    list.push('http://2.29.113.169:3002', 'https://falcons-dz.xyz');
+    return list.filter(function (v, i, a) { return a.indexOf(v) === i; });
+}
+async function rpPickSrvBase() {
+    const cands = rpSrvCandidates();
+    for (let i = 0; i < cands.length; i++) {
+        const b = cands[i];
+        try {
+            const ctl = new AbortController(); const t = setTimeout(function () { try { ctl.abort(); } catch (ae) {} }, 6000);
+            const r = await fetch(b + '/vr-gate?_=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+            clearTimeout(t);
+            const j = await r.json();
+            if (j && j.ok) {
+                try { if (j.upk) localStorage.setItem('vr_upk', String(j.upk)); localStorage.setItem('rp_srv_base', b); } catch (e2) {}
+                return b;
+            }
+        } catch (e) {}
+    }
+    return null;
+}
+async function uploadToServer(f, onProg) {
+    if (!f) throw new Error('لا يوجد ملف');
+    const isVid = (f.type || '').indexOf('video') === 0;
+    let ext = (f.name || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || (isVid ? 'mp4' : 'jpg');
+    if (isVid) { if (['mp4', 'webm', 'mov', 'm4v', '3gp'].indexOf(ext) < 0) ext = 'mp4'; if (f.size > 60 * 1024 * 1024) throw new Error('🎬 حد الفيديو 60 ميجابايت — اختر مقطعاً أصغر ثم أعد المحاولة'); }
+    else if (/\.(ttf|otf|woff2?)(\?|$)/i.test(f.name || '') || (f.type || '').indexOf('font') === 0) { if (['ttf', 'otf', 'woff', 'woff2'].indexOf(ext) < 0) ext = 'ttf'; if (f.size > 10 * 1024 * 1024) throw new Error('🔤 حد الخط 10 ميجابايت'); }
+    else { if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'].indexOf(ext) < 0) ext = ((f.type || '').indexOf('png') >= 0) ? 'png' : 'jpg'; if (f.size > 15 * 1024 * 1024) throw new Error('حد الملف 15 ميجابايت'); }
+    let base = null;
+    if (window.__vrHostLive) base = '';   /* التطبيق مفتوح من العنوان الرسمي — نفس الأصل مباشرة */
+    else {
+        try { base = localStorage.getItem('rp_srv_base'); } catch (e) {}
+        if (base === null || base === undefined || base === '') base = await rpPickSrvBase();
+    }
+    if (base === null || base === undefined) throw new Error('🎬 سيرفر الرفع غير متصل الآن — تأكد من الإنترنت وافتح التطبيق من العنوان الرسمي ثم أعد المحاولة');
+    let lastErr = null;
+    for (let round = 0; round < 2; round++) {
+        const tk = rpUploadToken();
+        const res = await new Promise(function (resolve) {
+            const x = new XMLHttpRequest();
+            try { x.open('POST', base + '/api/upload-reports?ext=' + encodeURIComponent(ext), true); x.timeout = 180000; } catch (oe) { resolve({ err: 'تعذر بدء الرفع — عنوان غير صالح' }); return; }
+            try { x.setRequestHeader('Content-Type', 'application/octet-stream'); } catch (he) {}
+            if (tk.v) { try { x.setRequestHeader(tk.h, tk.v); } catch (he2) {} }
+            x.upload.onprogress = function (e) { if (e.lengthComputable && typeof onProg === 'function') { try { onProg(Math.round(e.loaded / e.total * 100)); } catch (pe) {} } };
+            x.ontimeout = function () { resolve({ err: 'انتهت مدة الرفع — تحقق من الاتصال ثم أعد المحاولة' }); };
+            x.onerror = function () { resolve({ err: 'تعذر الاتصال بمكان الرفع على السيرفر' }); };
+            x.onload = function () { let d = null; try { d = JSON.parse(x.responseText); } catch (je) {} resolve({ st: x.status, d: d }); };
+            try { x.send(f); } catch (se2) { resolve({ err: 'تعذر إرسال الملف — ' + (se2 && se2.message || '') }); }
+        });
+        if (res.err) { lastErr = new Error(res.err); break; }
+        const stt = res.st || 0, dd = res.d;
+        if (stt >= 200 && stt < 300 && dd && dd.ok && dd.url) {
+            let u = String(dd.url);
+            if (u.indexOf('/') === 0) { try { u = location.origin + u; } catch (oe2) {} }
+            return u;
+        }
+        lastErr = new Error((dd && dd.why) || ('HTTP ' + stt));
+        if (stt === 403 && round === 0) {   /* مفتاح الرفع انتهى — جدّده من البوابة وأعد المحاولة مرة */
+            try { localStorage.removeItem('rp_srv_base'); } catch (ce) {}
+            if (!window.__vrHostLive) { const nb = await rpPickSrvBase(); if (nb !== null) { base = nb; continue; } }
+            else { try { const gr = await fetch('/vr-gate?_=' + Date.now(), { cache: 'no-store' }); const gj = await gr.json(); if (gj && gj.ok && gj.upk) { try { localStorage.setItem('vr_upk', String(gj.upk)); } catch (se3) {} continue; } } catch (ge) {} }
+            break;
+        }
+        break;
+    }
+    throw lastErr || new Error('فشل الرفع على السيرفر');
 }
 function scanMediaEl(el) {
     if (!el || el.nodeType !== 1) return;
@@ -2509,8 +2614,8 @@ try {
     }, true);
     if (document.documentElement) scanMediaEl(document.documentElement);
     if (document.body) scanMediaTree(document.body);
-} catch (me) { console.warn('v53F bridge viewer:', me); }
-/* ✅ نهاية جسر الوسائط v53F */
+} catch (me) { console.warn('v54F bridge viewer:', me); }
+/* ✅ نهاية جسر الوسائط v54F */
 
 
 /* ✅ (v2F) تم حذف بوت تيليجرام نهائياً بطلب المالك — لا توثيق خارجي إطلاقاً */
@@ -3832,7 +3937,7 @@ function handleFontFile(input) {
     document.getElementById('selected-font-info').innerHTML = '📎 <strong>' + escapeHtml(f.name) + '</strong> (' + (f.size / 1024).toFixed(1) + ' KB)';
     document.getElementById('upload-font-btn').disabled = false;
 }
-async function uploadFontToCloudinary(f) { return uploadFontFB(f); }   /* (v53F) جسر توافق — الخطوط عبر Firebase Storage */
+async function uploadFontToCloudinary(f) { return uploadFontFB(f); }   /* (v54F) جسر توافق — الخطوط عبر مكان الرفع على السيرفر */
 async function uploadAndApplyFont() {
     if (!canManageSettings()) return alert('⛔');
     if (!pendingFontFile) return alert('اختر ملف');
@@ -6542,10 +6647,11 @@ async function handleDMMedia(input) {
     if (!input.files || !input.files[0]) return;
     const f = input.files[0];
     if (!f.type.startsWith('image/') && !f.type.startsWith('video/')) { alert('صورة أو فيديو فقط!'); input.value = ''; return; }
+    if (f.type.startsWith('video') && f.size > 62914560) { alert('🎬 حد الفيديو 60 ميجابايت — اختر مقطعاً أصغر'); input.value = ''; return; }
     if (f.size > 104857600) { alert('حجم كبير!'); input.value = ''; return; }
     const btn = document.getElementById('dm-media-btn'); const oldText = btn.textContent; btn.textContent = '⏳';
     try {
-        const url = await uploadCloudinary(f);
+        const url = await uploadCloudinary(f, function (pp) { try { btn.textContent = '⏳ ' + pp + '%'; } catch (pbe) {} });   /* (v54F) نسبة تقدم الرفع */
         if (url) {
             const toUid = currentDMChat.uid;
             const chatId = getChatId(myFP, toUid);
@@ -7396,7 +7502,7 @@ function openAddStatus() {
 function closeAddStatus() { document.getElementById('add-status-modal').classList.remove('active'); }
 function selectStatusType(t) { selectedStatusType = t; document.querySelectorAll('.status-options button').forEach(b => b.classList.remove('active')); if (t === 'text') { document.getElementById('status-type-text').classList.add('active'); document.getElementById('status-text-area').classList.add('active'); document.getElementById('status-media-area').classList.remove('active'); } else { document.getElementById('status-type-media').classList.add('active'); document.getElementById('status-media-area').classList.add('active'); document.getElementById('status-text-area').classList.remove('active'); } }
 document.getElementById('status-text-input')?.addEventListener('input', function() { document.getElementById('text-counter').textContent = this.value.length + ' / 500'; });
-function handleStatusFile(i) { if (!i.files || !i.files[0]) return; const f = i.files[0]; if (!f.type.startsWith('image/') && !f.type.startsWith('video/')) { alert("صورة أو فيديو فقط!"); i.value = ''; return; } if (f.size > 104857600) { alert("حجم كبير!"); i.value = ''; return; } statusFileData = f; statusFileType = f.type.startsWith('video') ? 'video' : 'image'; document.getElementById('selected-filename').textContent = '📎 ' + f.name; document.getElementById('selected-filename').classList.add('active'); document.getElementById('publish-status-btn').disabled = false; }
+function handleStatusFile(i) { if (!i.files || !i.files[0]) return; const f = i.files[0]; if (!f.type.startsWith('image/') && !f.type.startsWith('video/')) { alert("صورة أو فيديو فقط!"); i.value = ''; return; } if (f.type.startsWith('video') && f.size > 62914560) { alert("🎬 حد الفيديو 60 ميجابايت — اختر مقطعاً أصغر"); i.value = ''; return; } if (f.size > 104857600) { alert("حجم كبير!"); i.value = ''; return; } statusFileData = f; statusFileType = f.type.startsWith('video') ? 'video' : 'image'; document.getElementById('selected-filename').textContent = '📎 ' + f.name; document.getElementById('selected-filename').classList.add('active'); document.getElementById('publish-status-btn').disabled = false; }
 async function publishStatus() {
     if (!myStatusEnabled) return alert('⛔');
     if (isMuted) return alert("🔇");
@@ -7405,7 +7511,7 @@ async function publishStatus() {
     const pb = document.getElementById('publish-status-btn'); pb.disabled = true; pb.textContent = '⏳...';
     try {
         let mu = null, mt = null;
-        if (selectedStatusType === 'media' && statusFileData) { mu = await uploadCloudinary(statusFileData); mt = statusFileType; }
+        if (selectedStatusType === 'media' && statusFileData) { mu = await uploadCloudinary(statusFileData, function (pp) { try { pb.textContent = '⏳ رفع ' + pp + '%'; } catch (pbe) {} }); mt = statusFileType; }   /* (v54F) نسبة تقدم الرفع */
         const data = { sender: myName, uid: myFP, avatar: myAvatar, text: statusText || (mu ? '' : '📸 حالة'), time: firebase.database.ServerValue.TIMESTAMP, seenBy: {} };
         if (mu) { data.media = mu; data.type = mt; }
         db.ref('statuses').push(data);
@@ -7479,10 +7585,11 @@ async function handleFile(i) {
     if (!i.files || !i.files[0]) return;
     const f = i.files[0];
     if (!f.type.startsWith('image/') && !f.type.startsWith('video/')) { alert("صورة أو فيديو فقط!"); i.value = ''; return; }
+    if (f.type.startsWith('video') && f.size > 62914560) { alert("🎬 حد الفيديو 60 ميجابايت — اختر مقطعاً أصغر"); i.value = ''; return; }
     if (f.size > 104857600) { alert("حجم كبير!"); i.value = ''; return; }
     const sb = document.getElementById('send-btn'); sb.textContent = "⏳"; sb.disabled = true;
     try {
-        const u = await uploadCloudinary(f);
+        const u = await uploadCloudinary(f, function (pp) { try { sb.textContent = '⏳ ' + pp + '%'; } catch (pbe) {} });   /* (v54F) نسبة تقدم الرفع */
         if (u) {
             const d = { sender: myName, uid: myFP, role: myRole, time: firebase.database.ServerValue.TIMESTAMP, media: u, type: f.type.startsWith('video') ? 'video' : 'image', avatar: myAvatar };
             if (replyTo) { d.replyTo = { key: replyTo.key, sender: replyTo.sender, text: (replyTo.text || '').substring(0, 50), role: replyTo.role }; cancelReply(); }
@@ -7492,7 +7599,7 @@ async function handleFile(i) {
     } catch (e) { alert("خطأ: " + e.message); }
     sb.textContent = "➤"; sb.disabled = false; i.value = '';
 }
-async function uploadCloudinary(f, onProg) { return uploadMediaFB(f, onProg); }   /* (v53F) جسر توافق — كل الرفع عبر جسر الوسائط المدمج */
+async function uploadCloudinary(f, onProg) { return uploadMediaFB(f, onProg); }   /* (v54F) جسر توافق — الصور عبر الجسر + الفيديو والخطوط عبر مكان الرفع على السيرفر */
 async function clearAllChat() { if (!canClearChat()) return alert("⛔"); if (!confirm("⚠️ حذف كل الرسائل؟")) return; if (!confirm("تأكيد أخير؟")) return; await logAdminAction('clear_chat', null, null, {}); db.ref('messages').remove(); messagesCache = {}; animatedMsgIds.clear(); renderMessages(); }
 function startReply(k) { const m = messagesCache[k]; if (!m) return; replyTo = { key: k, sender: m.sender, text: m.text || '[وسائط]', role: m.role }; document.getElementById('reply-sender-name').textContent = m.sender; document.getElementById('reply-content-text').textContent = m.text || '[وسائط]'; document.getElementById('reply-bar').classList.add('active'); document.getElementById('message-input').focus(); }
 function cancelReply() { replyTo = null; document.getElementById('reply-bar').classList.remove('active'); }
