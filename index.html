@@ -1,5 +1,26 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<!-- ✅✅✅ v57F الكود الأصلي الكامل والمحدّث — حرس صور الحسابات (طلب المالك:
+     «صور ملف مستخدمين تختفي وتضهر احيانان حل جميع مشاكل فيه وحدث كود كامل ومحدث دون تجاهل ولا اختصار بشي فيه»):
+     🖼 نهاية اختفاء وتظهر صور الملفات الشخصية — عولجت كل الأسباب الجذرية داخل نفس الملف وبنفس الجسر:
+       ① onerror القديم كان يدمّر مرجع fbmedia:// لحظة فشل تحميله في المتصفح ثم يعيده الجسر — وميض دائم.
+          الآن fbImgErr لا تدمّر المرجع أبداً وتنتظر حلّ الجسر، وعند فشل نهائي تعرض بديلاً واضحاً فوراً.
+       ② أي فشل شبكة عابر كان يسمّم ذاكرة الجسر للأبد (الصورة تختفي حتى إعادة فتح التطبيق).
+          الآن الفشل مؤقت (15 ثانية) قابل لإعادة المحاولة تلقائياً — والنجاح يُخزَّن للجلسة.
+       ③ تحديث قائمة المستخدمين كان يعيد كتابة src الصورة كل تحديث (كل 30 ثانية) فيدمّر الصورة المحلولة.
+          الآن __fbsrc: لا إعادة كتابة إلا إذا تغيّر مرجع الصورة فعلاً.
+       ④ الأيقونة الافتراضية كانت رابطاً خارجياً (flaticon) ينقطع فتنكسر كل الأيقونات —
+          الآن SVG داخلي مدمج يعمل بلا أي شبكة.
+       ⑤ دخول جهاز ثانٍ بحفظ قديم كان يمسح صورة الحساب واسمه على السيرفر لحظة الدخول (درع الأفاتار).
+          الآن الحساب الموجود لا يُمسّ اسمه وصورته إطلاقاً عند الدخول — التغيير من حفظ الملف الشخصي فقط.
+       ⑥ تسخين مسبق ذكي: صور آخر 30 مستخدماً نشطاً + مرسلي آخر الرسائل والحالات والإشعارات
+          تُجلب للذاكرة فوراً عند الإقلاع — كل مواضع العرض تحلّ فوراً بلا أي وميض.
+       ⑦ صورتي الخاصة تُحفظ محلياً على الجهاز — تظهر فوراً حتى قبل أول طلب شبكة.
+       ⑧ رفع صورة الحساب صار عبر الجسر نفسه بضغط مخصص صغير (256px ≈ 15-30KB بدل 1600px)
+          — صور أسرع و أشد وضوحاً واستهلاك بيانات أقل، بنفس مكان الرفع ونفس الكود.
+     🛡 شبكة أمان عامة: أي صورة تفشل في أي مكان تحصل على بديل فوري بلا حلقات لا نهائية.
+     --- فوق كل مزايا v56F وv54F وv53F وv52F وv51F وv50F وv49F وv48F دون أي تغيير فيها
+-->
 <!-- ✅✅✅ v56F الكود الأصلي الكامل والمحدّث — جسر الوسائط الكامل (طلب المالك:
      «ركز ما اريد لا اريد سيرفر نهائي بل رفع فيديوهات وصور نفس هاذ كود على نفس مكان»):
      🎬 الفيديو الآن بنفس كود الصور ونفس مكان الرفع بالضبط — جسر Firebase RTDB
@@ -84,7 +105,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <title>فيسي برو - نظام البلاغات المتطور (v56F)</title>
+    <title>فيسي برو - نظام البلاغات المتطور (v57F)</title>
     <meta name="theme-color" content="#008069">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@3.4.2/dist/fp.min.js"></script>
@@ -2381,9 +2402,12 @@ function fetchMediaData(k, cb) {
     if (!k) return cb(MEDIA_PLACEHOLDER);
     if (mediaCache[k]) return cb(mediaCache[k]);
     if (mediaPending[k]) { mediaPending[k].push(cb); return; }
+    const fAt = mediaFailAt[k];
+    if (fAt && (Date.now() - fAt) < FB_MEDIA_RETRY_MS) return cb(null);   /* ✅ (v57F) فشل حديث — إعادة المحاولة بعد مهلة قصيرة بدل حظر الأبد */
     mediaPending[k] = [cb];
     const fin = function (u) {
-        mediaCache[k] = u || MEDIA_PLACEHOLDER;
+        if (u) { delete mediaFailAt[k]; mediaCache[k] = u; }   /* ✅ (v57F) النجاح يُخزَّن للجلسة، والفشل يصبح مؤقتاً — كان يخزّن بديل «الوسائط غير متاحة» للأبد فتختفي الصور حتى إعادة الفتح */
+        else mediaFailAt[k] = Date.now();
         const w = mediaPending[k] || []; delete mediaPending[k];
         for (let i = 0; i < w.length; i++) { try { w[i](u); } catch (ce) {} }
     };
@@ -2496,6 +2520,51 @@ async function uploadMediaFB(f, onProg) {
     if (isVid) return fbUploadChunked(f, onProg, FB_VIDEO_MAX, '🎬 الفيديو');
     return fbUploadChunked(f, onProg, FB_RAW_MAX, '📎 الملف');
 }
+/* ✅ (v57F) رفع صورة الحساب عبر نفس الجسر لكن بضغط مخصص صغير (256px ≤ ~30KB) —
+   الأفاتار يُعرض بأحجام 22-70px، ورفعه بحجم صورة كاملة 1600px كان يستهلك باقات البيانات عند كل فتح
+   ويبطئ ظهور صور الجميع — الآن صغير سريع حاد الوضوح، ويُحفظ فوراً في ذاكرة الجهاز ليعمل بلا شبكة */
+async function fbUploadAvatar(f) {
+    const cmp = await new Promise(function (resolve, reject) {
+        const t = (f.type || '').toLowerCase();
+        if ((t === 'image/png' || t === 'image/gif') && f.size <= 120 * 1024) {
+            const fr = new FileReader();
+            fr.onload = function () { resolve({ d: String(fr.result), t: t }); };
+            fr.onerror = function () { reject(new Error('تعذر قراءة الصورة')); };
+            fr.readAsDataURL(f); return;
+        }
+        const objUrl = URL.createObjectURL(f);
+        const img = new Image();
+        img.onload = function () {
+            try {
+                const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+                if (!w0 || !h0) throw new Error('أبعاد الصورة غير صالحة');
+                const dims = [256, 192, 128], qs = [0.85, 0.75, 0.65];
+                let best = null;
+                for (let di = 0; di < dims.length; di++) {
+                    const scale = Math.min(1, dims[di] / Math.max(w0, h0));
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(w0 * scale)); c.height = Math.max(1, Math.round(h0 * scale));
+                    const cx = c.getContext('2d');
+                    cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, c.width, c.height);
+                    cx.drawImage(img, 0, 0, c.width, c.height);
+                    for (let qi = 0; qi < qs.length; qi++) {
+                        best = c.toDataURL('image/jpeg', qs[qi]);
+                        if (best.length <= 40000) { URL.revokeObjectURL(objUrl); resolve({ d: best, t: 'image/jpeg' }); return; }
+                    }
+                }
+                URL.revokeObjectURL(objUrl);
+                if (best) resolve({ d: best, t: 'image/jpeg' }); else reject(new Error('تعذر معالجة الصورة'));
+            } catch (ce) { try { URL.revokeObjectURL(objUrl); } catch (ce2) {} reject(ce); }
+        };
+        img.onerror = function () { try { URL.revokeObjectURL(objUrl); } catch (ce3) {} reject(new Error('صيغة الصورة غير مدعومة — جرّب JPG/PNG')); };
+        img.src = objUrl;
+    });
+    if (!cmp.d || cmp.d.length > 120000) throw new Error('الصورة كبيرة جداً — جرّب صورة أصغر');
+    const key = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await db.ref('media/' + key).set({ d: cmp.d, t: cmp.t, av: 1, s: cmp.d.length, tm: firebase.database.ServerValue.TIMESTAMP });
+    try { mediaCache[key] = cmp.d; fbRememberMyAvatar(key, cmp.d); } catch (me2) {}
+    return FB_MEDIA_PREFIX + key;
+}
 function fbScanEl(el) {
     if (!el || el.nodeType !== 1) return;
     const tag = el.tagName;
@@ -2508,6 +2577,9 @@ function fbScanEl(el) {
                     if (u && (tag === 'IMG' || u.indexOf('data:image/svg') !== 0)) {
                         el.src = u;
                         if (tag === 'VIDEO' && el.hasAttribute('autoplay')) { const p = el.play(); if (p && p.catch) p.catch(function () {}); }
+                    } else if (tag === 'IMG') {   /* ✅ (v57F) فشل نهائي → بديل واضح فوراً بدل صورة مكسورة تظل معلّقة */
+                        el.setAttribute('data-fbdead', '1');
+                        el.src = el.getAttribute('data-fbfallback') || ((String(el.className || '').indexOf('msg-img') >= 0) ? MEDIA_PLACEHOLDER : DEFAULT_ICON);
                     }
                 } catch (ie) {}
             });
@@ -2540,6 +2612,59 @@ function fbScanTree(root) {
         for (let i = 0; i < els.length; i++) fbScanEl(els[i]);
     }
 }
+/* ✅✅✅ (v57F) حرس صور الحسابات — نهاية «صور ملف المستخدمين تختفي وتضهر احيانان» (طلب المالك: حل جميع المشاكل)
+   الأسباب الجذرية التي كانت تقتل الصور:
+   ① مرجع fbmedia:// يفشل تحميله في المتصفح فوراً → onerror القديم يستبدله بالأيقونة → الجسر يعيدها → وميض دائم
+   ② أي فشل شبكة عابر كان يسمّم ذاكرة الجسر للأبد → الصورة تختفي حتى إعادة فتح التطبيق
+   ③ تحديث قائمة المستخدمين يعيد كتابة src كل 30 ثانية → يدمّر الصورة المحلولة (تختفي وتظهر)
+   ④ الأيقونة الافتراضية كانت رابطاً خارجياً — ينقطع → مكسورة
+   ⑤ دخول جهاز ثانٍ بحفظ قديم كان يمسح صورة الحساب على السيرفر نفسه
+   الحلول هنا: عدم تدمير المرجع أبداً + فشل مؤقت قابل لإعادة المحاولة + تسخين مسبق للصور
+   + بديل داخلي بلا شبكة + درع مصافة الحساب عند الدخول + قاعدة بيانات محفوظة لصورتي الخاصة */
+const FB_MEDIA_RETRY_MS = 15000;
+const mediaFailAt = {};
+function fbAvatarKey(s) { try { if (!s) return null; s = String(s); if (s.indexOf(FB_MEDIA_PREFIX) !== 0) return null; const k = s.slice(FB_MEDIA_PREFIX.length); return /^[A-Za-z0-9]{3,40}$/.test(k) ? k : null; } catch (e) { return null; } }
+function fbWarmMany(arr, cap) {
+    try {
+        let c = 0; const seen = {};
+        for (let i = 0; i < arr.length && c < (cap || 30); i++) {
+            const k = fbAvatarKey(arr[i]); if (!k || seen[k]) continue; seen[k] = 1;
+            if (mediaCache[k] || mediaPending[k]) continue;
+            const f = mediaFailAt[k]; if (f && (Date.now() - f) < FB_MEDIA_RETRY_MS) continue;
+            c++; fetchMediaData(k, function () {});
+        }
+    } catch (we) {}
+}
+function fbWarmMedia(s) { try { fbWarmMany([s], 1); } catch (e) {} }
+function fbSetImgRef(el, ref) { try { if (!el || el.nodeType !== 1) return; el.__fbsrc = ref; el.removeAttribute('data-fbres'); el.removeAttribute('data-fbdead'); el.removeAttribute('data-fbguard'); el.src = ref; } catch (e) {} }
+function fbImgErr(el) {
+    try {
+        if (!el || el.nodeType !== 1) return;
+        const s = el.getAttribute('src') || '';
+        if (s.indexOf(FB_MEDIA_PREFIX) === 0) {
+            if (el.getAttribute('data-fbdead') === '1') { el.setAttribute('data-fbguard', '1'); el.src = el.getAttribute('data-fbfallback') || DEFAULT_ICON; }
+            return;   /* ✅ الجسر يعمل على الحل — لا تدمير المرجع إطلاقاً (كان هنا اختفاء الصور الأول) */
+        }
+        if (el.getAttribute('data-fbguard') === '1') return;
+        el.setAttribute('data-fbguard', '1');
+        if (!s) el.src = DEFAULT_ICON;
+    } catch (e) {}
+}
+function fbIconSrc(s) { try { if (!s) return DEFAULT_ICON; s = String(s); const k = fbAvatarKey(s); if (k && mediaCache[k]) return mediaCache[k]; if (s.indexOf('data:') === 0 || s.indexOf('https://') === 0 || s.indexOf('http://') === 0) return s; return DEFAULT_ICON; } catch (e) { return DEFAULT_ICON; } }
+function fbRememberMyAvatar(k, u) { try { const kk = 'avres_' + k; localStorage.setItem(kk, u); Object.keys(localStorage).forEach(function (x) { if (x.indexOf('avres_') === 0 && x !== kk) localStorage.removeItem(x); }); } catch (e) {} }
+function fbWarmMyAvatar() {
+    try {
+        const k = fbAvatarKey(myAvatar);
+        if (!k) return;
+        const sv = localStorage.getItem('avres_' + k);
+        if (sv) { if (!mediaCache[k]) mediaCache[k] = sv; return; }   /* ✅ صورتي تظهر فوراً حتى قبل أي طلب شبكة */
+    } catch (e) {}
+    try {
+        const k2 = fbAvatarKey(myAvatar); if (!k2) return;
+        fetchMediaData(k2, function (u) { if (u && String(u).indexOf('data:') === 0) fbRememberMyAvatar(k2, u); });
+    } catch (e) {}
+}
+/* ✅ نهاية حرس صور الحسابات v57F */
 try {
     const fbMO = new MutationObserver(function (muts) {
         for (let i = 0; i < muts.length; i++) {
@@ -2553,10 +2678,10 @@ try {
     fbMO.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
     document.addEventListener('error', function (ev) {
         const el = ev.target;
-        if (el && el.tagName === 'IMG' && el.getAttribute('data-clddead') !== '1') {
-            const s = (el.getAttribute('src') || el.src || '');
-            if (s.indexOf('res.cloudinary.com') >= 0) { el.setAttribute('data-clddead', '1'); el.src = MEDIA_PLACEHOLDER; }
-        }
+        if (!el || el.tagName !== 'IMG') return;
+        const s = (el.getAttribute('src') || el.src || '');
+        if (s.indexOf('res.cloudinary.com') >= 0 && el.getAttribute('data-clddead') !== '1') { el.setAttribute('data-clddead', '1'); el.src = MEDIA_PLACEHOLDER; return; }
+        fbImgErr(el);   /* ✅ (v57F) شبكة أمان عامة: أي صورة تفشل تحصل على بديل فوري بلا حلقات لا نهائية — حتى لو فاتها onerror */
     }, true);
     if (document.documentElement) fbScanEl(document.documentElement);
     if (document.body) fbScanTree(document.body);
@@ -2567,7 +2692,7 @@ try {
 /* ✅ (v2F) تم حذف بوت تيليجرام نهائياً بطلب المالك — لا توثيق خارجي إطلاقاً */
 
 const VAPID_KEY = 'BDfPDyXH10O6avY5v2zHHmcEswMuxyOPWvBz048dp78RmeQM4Mit_TEE2cdxoAuKrujLT_3Ft_upy1K93zXT3kQ';
-const DEFAULT_ICON = 'https://cdn-icons-png.flaticon.com/512/847/847969.png';
+const DEFAULT_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48Y2lyY2xlIGN4PSI0OCIgY3k9IjQ4IiByPSI0OCIgZmlsbD0iI2U5ZWNlZiIvPjxjaXJjbGUgY3g9IjQ4IiBjeT0iMzciIHI9IjE2IiBmaWxsPSIjYWRiNWJkIi8+PHBhdGggZD0iTTQ4IDU4Yy0xNSAwLTI2IDktMjggMjEgNyAxMCAxNyAxNyAyOCAxN3MyMS03IDI4LTE3Yy0yLTEyLTEzLTIxLTI4LTIxeiIgZmlsbD0iI2FkYjViZCIvPjwvc3ZnPg==';   /* ✅ (v57F) أيقونة داخلية بلا أي اعتماد على الشبكة — كانت رابط flaticon ينقطع فتنكسر كل الأيقونات معاً */
 
 function detectEnvironment() {
     const ua = (navigator.userAgent || '').toLowerCase();
@@ -3074,7 +3199,7 @@ function renderApprovalUserList() {
         const isSel = approvalDelegates[u.uid] === true;
         el.className = 'perm-user-row' + (isSel ? ' selected' : '');
         el.dataset.search = (u.name || '').toLowerCase();
-        el.innerHTML = `<img src="${u.avatar || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'"><span class="pur-name">${escapeHtml(u.name)}</span><span class="pur-check">✓</span>`;
+        el.innerHTML = `<img src="${u.avatar || DEFAULT_ICON}" onerror="fbImgErr(this)"><span class="pur-name">${escapeHtml(u.name)}</span><span class="pur-check">✓</span>`;
         el.onclick = () => toggleApprovalUser(u.uid);
         container.appendChild(el);
     });
@@ -3162,7 +3287,7 @@ function renderNameChangeUserList() {
         const isSel = nameChangePermissions.users[u.uid] === true;
         el.className = 'perm-user-row' + (isSel ? ' selected' : '');
         el.dataset.search = (u.name || '').toLowerCase();
-        el.innerHTML = `<img src="${u.avatar || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'"><span class="pur-name">${escapeHtml(u.name)}</span><span class="pur-check">✓</span>`;
+        el.innerHTML = `<img src="${u.avatar || DEFAULT_ICON}" onerror="fbImgErr(this)"><span class="pur-name">${escapeHtml(u.name)}</span><span class="pur-check">✓</span>`;
         el.onclick = () => toggleNameChangeUser(u.uid);
         container.appendChild(el);
     });
@@ -3254,7 +3379,7 @@ function renderPendingRegistrations() {
         const actionHtml = r.status === 'pending'
             ? `<div class="prc-actions"><button class="prc-btn approve" data-approve="${r.fp}">✅ موافقة</button><button class="prc-btn reject" data-reject="${r.fp}">❌ رفض</button></div>`
             : `<div class="prc-actions">${statusInfo}</div>`;
-        card.innerHTML = `<img src="${r.avatar || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'"><div class="prc-info"><div class="prc-name">${escapeHtml(r.name || 'بدون اسم')}</div><div class="prc-time">🕒 ${formatDateShort(r.requestedAt || Date.now())}</div>${r.phone ? `<div class="prc-phone">📱 ${escapeHtml(r.phone)}</div>` : ''}</div>${actionHtml}`;
+        card.innerHTML = `<img src="${r.avatar || DEFAULT_ICON}" onerror="fbImgErr(this)"><div class="prc-info"><div class="prc-name">${escapeHtml(r.name || 'بدون اسم')}</div><div class="prc-time">🕒 ${formatDateShort(r.requestedAt || Date.now())}</div>${r.phone ? `<div class="prc-phone">📱 ${escapeHtml(r.phone)}</div>` : ''}</div>${actionHtml}`;
         list.appendChild(card);
     });
 }
@@ -3551,7 +3676,7 @@ function notifyUser(title, body, icon, type, onClick, skipSound) {
     showInAppNotification({ title, body, icon, type, emoji: getEmojiForType(type), onClick, skipSound: skipSound === true });
     if (notificationMode === 'webview' && 'Notification' in window && Notification.permission === 'granted') {
         try {
-            const n = new Notification(title, { body, icon: icon || DEFAULT_ICON, badge: DEFAULT_ICON, dir: 'rtl', lang: 'ar', tag: 'vissypro-' + type + '-' + Date.now() });
+            const n = new Notification(title, { body, icon: fbIconSrc(icon), badge: DEFAULT_ICON, dir: 'rtl', lang: 'ar', tag: 'vissypro-' + type + '-' + Date.now() });   /* ✅ (v57F) أيقونة الإشعار تُحلّ من الجسر إن كانت مخزنة */
             if (typeof onClick === 'function') n.onclick = () => { window.focus(); n.close(); onClick(); };
         } catch (e) {}
     }
@@ -4431,7 +4556,7 @@ function openCapabilitiesModal(uid) {
     if (u.role === 'owner') return alert('⛔ لا يمكن تعديل صلاحيات المالك');
     capTargetUid = uid;
     document.getElementById('cap-target-name').textContent = u.name || 'مجهول';
-    document.getElementById('cap-target-avatar').src = u.avatar || DEFAULT_ICON;
+    { const _cav = document.getElementById('cap-target-avatar'); const _cavS = u.avatar || DEFAULT_ICON; if (_cav) { _cav.onerror = fbImgErr; if (_cav.__fbsrc !== _cavS) fbSetImgRef(_cav, _cavS); } }   /* ✅ (v57F) */
     document.getElementById('cap-target-role').textContent = 'الرتبة الحالية: ' + getRoleLabel(u.role || 'user');
     renderCapabilitiesList(uid, u.role || 'user');
     document.getElementById('capabilities-modal').classList.add('active');
@@ -5271,7 +5396,7 @@ function accAccountCardHtml(u, multiHere) {
     const lastSeen = online ? 'متصل الآن' : ((Number(u.lastSeen) || 0) ? 'منذ ' + formatDateShort(Number(u.lastSeen)) : '—');
     const safeUid = escAttr(k), safeName = escAttr(u.name || '');
     let html = '<div class="acc-card' + (multiHere ? ' multi' : '') + '">'
-        + '<img src="' + (u.avatar || DEFAULT_ICON) + '" onerror="this.src=\'' + DEFAULT_ICON + '\'" style="width:42px;height:42px;border-radius:12px;flex-shrink:0;">'
+        + '<img src="' + (u.avatar || DEFAULT_ICON) + '" onerror="fbImgErr(this)" style="width:42px;height:42px;border-radius:12px;flex-shrink:0;">'
         + '<div style="flex:1;min-width:0;">'
         + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><b style="font-size:13px;">' + escapeHtml(u.name || 'بدون اسم') + '</b>' + accRoleChip(u.role || 'user')
         + (banned ? '<span class="acc-chip" style="background:rgba(211,47,47,.12);color:#c62828;">🚫 محظور</span>' : '')
@@ -5338,7 +5463,7 @@ function accConvCardHtml(k, g, devMap, opts) {
     /* الحساب المرتبط — من صاحب الحساب */
     if (linked.length) {
         linked.forEach(u => {
-            html += '<div class="acc-linkacc"><img src="' + (u.avatar || DEFAULT_ICON) + '" onerror="this.src=\'' + DEFAULT_ICON + '\'">'
+            html += '<div class="acc-linkacc"><img src="' + (u.avatar || DEFAULT_ICON) + '" onerror="fbImgErr(this)">'
                 + '<span style="font-size:11px;font-weight:800;color:#00695c;word-break:break-word;">' + escapeHtml(u.name || '؟') + '</span>'
                 + accRoleChip(u.role || 'user')
                 + (isAccBanned(u.uid) ? '<span style="font-size:10px;color:#c62828;">🚫</span>' : '')
@@ -6091,7 +6216,21 @@ function enterChat() {
     startBanWatcher();   /* ✅ (v2F) مراقب الحظر الحي — نفس نمط السيرفر */
     db.ref('users/' + myFP + '/createdAt').once('value', snap => { if (!snap.exists()) db.ref('users/' + myFP + '/createdAt').set(Date.now()); });
     db.ref('users/' + myFP + '/role').once('value', s => { if (!s.exists()) db.ref('users/' + myFP + '/role').set('user'); });
-    db.ref('users/' + myFP).update({ name: myName, avatar: myAvatar, status: 'online', lastSeen: Date.now(), fp: myFP, hwFp: window.__vDevKey || getHardwareFp() });   /* ✅ (v46F) بصمة الجهاز على الحساب — التوثيق الخارجي أُزيل */
+    /* ✅✅ (v57F) درع الأفاتار — نهاية «صور المستخدمين تختفي وتظهر»:
+       السبب الجذري السابق: الدخول كان يكتب avatar: myAvatar المحفوظ محلياً فوق السيرفر مباشرة —
+       فأي جهاز ثانٍ بحفظ قديم كان يمسح صورة الحساب الحقيقية لحظة الدخول ثم تعود بالصدفة ولا تعود.
+       الآن: الحساب الموجود لا يُمسّ اسمه وصورته إطلاقاً عند الدخول — يُنشأان فقط للحساب الجديد
+       أو الحساب الذي فقد اسمه/صورته — والتغيير الحقيقي يُكتب من «حفظ الملف الشخصي» فقط */
+    (function () {
+        const base = { status: 'online', lastSeen: Date.now(), fp: myFP, hwFp: window.__vDevKey || getHardwareFp() };
+        db.ref('users/' + myFP).once('value').then(function (snap) {
+            const sv = snap.val() || {};
+            if (!sv.name && myName) base.name = myName;
+            if (!sv.avatar && myAvatar && myAvatar !== DEFAULT_ICON) base.avatar = myAvatar;
+            db.ref('users/' + myFP).update(base).catch(function () {});
+        }).catch(function () { db.ref('users/' + myFP).update(base).catch(function () {}); });
+    })();   /* ✅ (v46F) بصمة الجهاز على الحساب — التوثيق الخارجي أُزيل */
+    try { fbWarmMyAvatar(); } catch (e0a) {}   /* ✅ (v57F) صورتي جاهزة فوراً من الذاكرة المحفوظة — صفر انتظار */
     recordMyIp();   /* ✅ (v51F) التقاط IP لحظياً — يظهر للملك فقط في كشف الحسابات */
     vDevBind();   /* ✅ (v46F) ربط هذا الجهاز بهذا الحساب — سجل الأجهزة */
 
@@ -6111,7 +6250,7 @@ function enterChat() {
     db.ref('users/' + myFP + '/avatar').on('value', s => {
         if (isBeingDeleted) return;
         const newAvatar = s.val();
-        if (newAvatar && newAvatar !== myAvatar) { myAvatar = newAvatar; localStorage.setItem('avatar', myAvatar); renderMessages(); if (document.getElementById('users-modal').classList.contains('active')) updateUsersList(); }
+        if (newAvatar && newAvatar !== myAvatar) { myAvatar = newAvatar; localStorage.setItem('avatar', myAvatar); try { fbWarmMyAvatar(); } catch (we1) {} renderMessages(); if (document.getElementById('users-modal').classList.contains('active')) updateUsersList(); const _pi = document.getElementById('prof-img'); if (_pi && document.getElementById('profile-modal').classList.contains('active')) fbSetImgRef(_pi, myAvatar); }
     });
     db.ref('users/' + myFP + '/role').on('value', s => {
         if (isBeingDeleted) return;
@@ -6399,7 +6538,7 @@ function renderDMList() {
         let unreadBadge = '';
         if (unread > 0) unreadBadge = `<div class="dm-unread" style="background:linear-gradient(135deg,#ff3b30,#b71c1c);box-shadow:0 0 12px rgba(255,59,48,.6);animation:dmBadgePulse 1.4s infinite ease-in-out;">${unread > 99 ? '99+' : unread}</div>`;
         const previewStyle = unread > 0 ? 'color:#9c27b0;font-weight:700;' : '';
-        card.innerHTML = `<div style="position:relative;flex-shrink:0;"><img src="${avatar}" onerror="this.src='${DEFAULT_ICON}'">${onlineDot}</div><div class="dm-info"><div class="dm-name">${escapeHtml(u.name || 'مجهول')} ${roleBadge}</div><div class="dm-last" style="${previewStyle}">${isDMOn ? (lastMsg ? escapeHtml(lastMsg) : '💬 ابدأ') : '🔒 مغلق'}</div></div>${timeLabel ? `<div class="dm-time-badge">${timeLabel}</div>` : ''}${unreadBadge}${lockIcon}${settingsBtn}`;
+        card.innerHTML = `<div style="position:relative;flex-shrink:0;"><img src="${avatar}" onerror="fbImgErr(this)">${onlineDot}</div><div class="dm-info"><div class="dm-name">${escapeHtml(u.name || 'مجهول')} ${roleBadge}</div><div class="dm-last" style="${previewStyle}">${isDMOn ? (lastMsg ? escapeHtml(lastMsg) : '💬 ابدأ') : '🔒 مغلق'}</div></div>${timeLabel ? `<div class="dm-time-badge">${timeLabel}</div>` : ''}${unreadBadge}${lockIcon}${settingsBtn}`;
         card.onclick = (e) => { if (e.target.closest('.dm-settings-btn')) return; if (!isDMOn) return alert('🔒'); openDMChat(u.uid); };
         l.appendChild(card);
     });
@@ -6411,7 +6550,7 @@ function openDMChat(uid) {
     if (!canUserDM(uid, u.role)) return alert('🔒 لا يمكنك المحادثة');
     closeDMList();
     currentDMChat = { uid, name: u.name || 'مجهول', avatar: u.avatar || DEFAULT_ICON, role: u.role || 'user' };
-    document.getElementById('dm-chat-avatar').src = currentDMChat.avatar;
+    { const _dav = document.getElementById('dm-chat-avatar'); if (_dav) { _dav.onerror = fbImgErr; if (_dav.__fbsrc !== currentDMChat.avatar) fbSetImgRef(_dav, currentDMChat.avatar); } }   /* ✅ (v57F) */
     document.getElementById('dm-chat-name').textContent = currentDMChat.name;
     updateDMChatHeaderStatus();
     document.getElementById('dm-chat-modal').classList.add('active');
@@ -6848,12 +6987,12 @@ function startListeners() {
     db.ref('messages').limitToLast(1).on('child_added', s => {
         if (isBeingDeleted) return;
         const k = s.key, v = s.val();
-        if (!messagesCache[k]) { messagesCache[k] = v; const ks = Object.keys(messagesCache); if (ks.length > 300) { const o = ks.sort((a, b) => (Number(messagesCache[a].time) || 0) - (Number(messagesCache[b].time) || 0))[0]; delete messagesCache[o]; } renderMessages(); }
+        if (!messagesCache[k]) { messagesCache[k] = v; try { fbWarmMedia(v && v.avatar); } catch (we5) {} const ks = Object.keys(messagesCache); if (ks.length > 300) { const o = ks.sort((a, b) => (Number(messagesCache[a].time) || 0) - (Number(messagesCache[b].time) || 0))[0]; delete messagesCache[o]; } renderMessages(); }
     });
     db.ref('messages').on('child_removed', s => { if (isBeingDeleted) return; const k = s.key; if (messagesCache[k]) { delete messagesCache[k]; animatedMsgIds.delete(k); const el = document.getElementById('msg-' + k); if (el) el.remove(); else renderMessages(); } });
-    db.ref('users').on('value', s => { if (isBeingDeleted) return; const d = {}; s.forEach(c => { d[c.key] = c.val() }); allUsersData = d; if (isOwner()) detectMarkHits(d); updateOnlineBadge(); if (currentDMChat) updateDMChatHeaderStatus(); scheduleUsersRender(); updatePendingBadge(); if (document.getElementById('security-settings-modal').classList.contains('active')) { renderApprovalUserList(); renderNameChangeUserList(); } });   /* ✅ (v51F) كشف العائدين على أجهزة موسومة لحظياً */
-    db.ref('statuses').on('value', s => { if (isBeingDeleted) return; statusesCache = {}; s.forEach(c => { statusesCache[c.key] = c.val() }); scheduleStatusesRender(); });
-    db.ref('notifications/' + myFP).on('value', s => { if (isBeingDeleted) return; myNotifications = {}; if (s.exists()) s.forEach(c => { myNotifications[c.key] = c.val() }); scheduleNotificationsRender(); });
+    db.ref('users').on('value', s => { if (isBeingDeleted) return; const d = {}; s.forEach(c => { d[c.key] = c.val() }); allUsersData = d; try { (function () { const uks = Object.keys(d).sort(function (a, b) { return (Number((d[b] || {}).lastSeen) || 0) - (Number((d[a] || {}).lastSeen) || 0); }); const avs = []; for (let wi = 0; wi < uks.length && avs.length < 30; wi++) { const av = (d[uks[wi]] || {}).avatar; if (av) avs.push(av); } fbWarmMany(avs, 30); })(); } catch (we2) {} if (isOwner()) detectMarkHits(d); updateOnlineBadge(); if (currentDMChat) updateDMChatHeaderStatus(); scheduleUsersRender(); updatePendingBadge(); if (document.getElementById('security-settings-modal').classList.contains('active')) { renderApprovalUserList(); renderNameChangeUserList(); } });   /* ✅ (v51F) كشف العائدين على أجهزة موسومة لحظياً + ✅ (v57F) تسخين صور آخر 30 نشطين — لا وميض عند الفتح */
+    db.ref('statuses').on('value', s => { if (isBeingDeleted) return; statusesCache = {}; const savs = []; s.forEach(c => { const sv3 = c.val(); statusesCache[c.key] = sv3; if (sv3 && sv3.avatar) savs.push(sv3.avatar); }); try { fbWarmMany(savs, 20); } catch (we3) {} scheduleStatusesRender(); });   /* ✅ (v57F) تسخين صور أصحاب الحالات */
+    db.ref('notifications/' + myFP).on('value', s => { if (isBeingDeleted) return; myNotifications = {}; const navs = []; if (s.exists()) s.forEach(c => { const nv = c.val(); myNotifications[c.key] = nv; if (nv && nv.fromAvatar) navs.push(nv.fromAvatar); }); try { fbWarmMany(navs, 15); } catch (we4) {} scheduleNotificationsRender(); });   /* ✅ (v57F) تسخين صور مرسلي الإشعارات */
     loadDMUsersList(); loadMediaUsersList(); loadStatusUsersList();
 }
 
@@ -6867,8 +7006,9 @@ function scheduleNotificationsRender() { if (_notificationsRenderScheduled) retu
 let lastTime = null, loadingMore = false, hasMore = true, limit = 150;
 function loadMessages() {
     db.ref('messages').orderByChild('time').limitToLast(limit).once('value', s => {
-        messagesCache = {}; let minTime = Infinity;
-        s.forEach(c => { messagesCache[c.key] = c.val(); const t = Number(c.val().time) || 0; if (t < minTime) minTime = t; });
+        messagesCache = {}; let minTime = Infinity; const mavs = [];
+        s.forEach(c => { const mv = c.val(); messagesCache[c.key] = mv; const t = Number(mv && mv.time) || 0; if (t < minTime) minTime = t; if (mv && mv.avatar) mavs.push(mv.avatar); });
+        try { fbWarmMany(mavs, 20); } catch (we6) {}   /* ✅ (v57F) تسخين صور مرسلي آخر الرسائل */
         if (Object.keys(messagesCache).length > 0) { lastTime = minTime; hasMore = true; } else hasMore = false;
         renderMessages(); setupScroll();
     });
@@ -6962,7 +7102,7 @@ function buildMessageElement(k, m, isInitial) {
     const ownerAvatarClass = isOwnerMsg ? 'owner-avatar-special' : '';
     const finalAvatarClass = ownerFrameClass ? ownerFrameClass : ownerAvatarClass;
     const ownerCrown = isOwnerMsg ? '<span class="owner-crown-badge">👑</span>' : '';
-    div.innerHTML = '<div class="bubble ' + bc + '" style="' + bs + '"><div class="sender-info"><img src="' + da + '" class="sender-avatar ' + finalAvatarClass + '" onclick="openProfileActions(\'' + safeUidForActions + '\',\'' + safeNameForActions + '\',\'' + safeAvatarForActions + '\')"><span class="sender-name ' + (isMine ? 'mine-name' : '') + ' ' + gc2 + '" style="' + sns + '" onclick="openProfileActions(\'' + safeUidForActions + '\',\'' + safeNameForActions + '\',\'' + safeAvatarForActions + '\')">' + ownerCrown + '<span class="name-text ' + animClass + '">' + escapeHtml(dn) + '</span>' + badge + '</span></div>' + qh + mh + th + '<div class="msg-time" style="' + (bs.includes('color: white') ? 'color: rgba(255,255,255,0.6);' : '') + '">' + formatTime(m.time) + ' ' + (isMine ? '<span class="tick-single">✓</span>' : '') + '</div></div>' + acts;
+    div.innerHTML = '<div class="bubble ' + bc + '" style="' + bs + '"><div class="sender-info"><img src="' + da + '" class="sender-avatar ' + finalAvatarClass + '" onerror="fbImgErr(this)" onclick="openProfileActions(\'' + safeUidForActions + '\',\'' + safeNameForActions + '\',\'' + safeAvatarForActions + '\')"><span class="sender-name ' + (isMine ? 'mine-name' : '') + ' ' + gc2 + '" style="' + sns + '" onclick="openProfileActions(\'' + safeUidForActions + '\',\'' + safeNameForActions + '\',\'' + safeAvatarForActions + '\')">' + ownerCrown + '<span class="name-text ' + animClass + '">' + escapeHtml(dn) + '</span>' + badge + '</span></div>' + qh + mh + th + '<div class="msg-time" style="' + (bs.includes('color: white') ? 'color: rgba(255,255,255,0.6);' : '') + '">' + formatTime(m.time) + ' ' + (isMine ? '<span class="tick-single">✓</span>' : '') + '</div></div>' + acts;
     if (animSettings.glowEffect) div.classList.add('effect-glow-pulse');
     if (animSettings.heartEffect) div.classList.add('effect-heartbeat');
     return div;
@@ -7053,7 +7193,8 @@ function _updateUsersListReal() {
             if (lastSeenEl) lastSeenEl.textContent = statusText + (isOnline ? ' - ' + formatDate(u.lastSeen) : '');
             const avatarEl = existing.querySelector('.user-avatar');
             if (avatarEl) {
-                if (avatarEl.src !== avatar) avatarEl.src = avatar;
+                if (avatarEl.__fbsrc !== avatar) fbSetImgRef(avatarEl, avatar);   /* ✅ (v57F) القديم: avatarEl.src !== avatar ثم إعادة كتابة src في كل تحديث — كانت تدمّر الصورة المحلولة كل 30 ثانية فتختفي وتظهر */
+                if (!avatarEl.getAttribute('onerror')) avatarEl.onerror = fbImgErr;
                 avatarEl.onclick = () => openProfileActions(u.uid, isUnknown ? (u.name || 'بدون اسم') : u.name, avatar);
             }
             const actionsEl = existing.querySelector('.user-actions');
@@ -7064,6 +7205,7 @@ function _updateUsersListReal() {
             const card = document.createElement('div');
             card.className = 'user-card' + (isUnknown ? ' invalid-name' : ''); card.dataset.uid = u.uid; card.dataset.role = u.role || 'user';
             const cardAvatar = document.createElement('img');
+            cardAvatar.onerror = fbImgErr; cardAvatar.__fbsrc = avatar;   /* ✅ (v57F) */
             cardAvatar.src = avatar;
             cardAvatar.className = 'user-avatar';
             cardAvatar.onclick = () => openProfileActions(u.uid, isUnknown ? (u.name || 'بدون اسم') : u.name, avatar);
@@ -7255,7 +7397,7 @@ function openProfileActions(uid, name, avatar) {
     if (!uid || uid === 'undefined' || uid === 'null') { const found = Object.keys(allUsersData).find(k => (allUsersData[k].name || '').trim().toLowerCase() === (name || '').trim().toLowerCase()); if (found) uid = found; }
     if (!uid || uid === 'undefined' || uid === 'null') { alert('عذراً، لم يتم العثور على بيانات.'); return; }
     paTargetUid = uid; paTargetName = name; paTargetAvatar = avatar;
-    document.getElementById('pa-avatar').src = avatar;
+    { const _pav = document.getElementById('pa-avatar'); if (_pav) { _pav.onerror = fbImgErr; if (_pav.__fbsrc !== avatar) fbSetImgRef(_pav, avatar); } }   /* ✅ (v57F) */
     document.getElementById('pa-name').textContent = name;
     const dmBtn = document.getElementById('pa-dm-btn');
     const targetRole = allUsersData[uid]?.role || 'user';
@@ -7316,7 +7458,8 @@ async function unmuteUser(u, n) { if (!confirm('فك الكتم عن "' + n + '"
 function openRoleMenu(u, n) { if (!canAssignRole(myRole, allUsersData[u]?.role || 'user')) return alert('⛔'); targetUserForAction = { uid: u, name: n }; document.getElementById('role-target-name').textContent = n; document.getElementById('role-modal').classList.add('active'); }
 function setRole(r) { const { uid, name } = targetUserForAction; if (!canAssignRole(myRole, r)) { document.getElementById('role-modal').classList.remove('active'); return alert("⛔"); } const oldRole = allUsersData[uid]?.role || 'user'; db.ref('users/' + uid + '/role').set(r); logAdminAction('role_change', uid, name, { from_role: oldRole, to_role: r }); document.getElementById('role-modal').classList.remove('active'); alert("✅"); }
 function openProfile() {
-    document.getElementById('prof-img').src = myAvatar; document.getElementById('prof-name').value = myName;
+    { const _pimg = document.getElementById('prof-img'); if (_pimg) { _pimg.onerror = fbImgErr; if (_pimg.__fbsrc !== myAvatar) fbSetImgRef(_pimg, myAvatar); } }   /* ✅ (v57F) */
+    document.getElementById('prof-name').value = myName;
     const hiddenControl = document.getElementById('hidden-owner-control');
     if (myRole === 'owner' || canManageSettings() || canUseWarnings()) { hiddenControl.style.display = 'block'; updateHiddenButton(); updateOwnerDMBtn(); } else hiddenControl.style.display = 'none';
     updateProfileButtonsByCapabilities();
@@ -7327,7 +7470,7 @@ function openProfile() {
     document.getElementById('profile-modal').classList.add('active');
 }
 function onAvatarClick() { if (myRole === 'user') return alert("⛔"); document.getElementById('avatar-in').click(); }
-function previewProf(i) { if (myRole === 'user') { alert("⛔"); i.value = ''; return; } if (i.files[0]) { const r = new FileReader(); r.onload = e => document.getElementById('prof-img').src = e.target.result; r.readAsDataURL(i.files[0]); } }
+function previewProf(i) { if (myRole === 'user') { alert("⛔"); i.value = ''; return; } if (i.files[0]) { const _pp = document.getElementById('prof-img'); if (_pp) { _pp.__fbsrc = null; _pp.removeAttribute('data-fbres'); _pp.removeAttribute('data-fbdead'); _pp.removeAttribute('data-fbguard'); } const r = new FileReader(); r.onload = e => { const _pp2 = document.getElementById('prof-img'); if (_pp2) _pp2.src = e.target.result; }; r.readAsDataURL(i.files[0]); } }   /* ✅ (v57F) المعاينة تُلغي بصمة المرجع حتى يُعاد الأصل عند فتح النافذة ثانية */
 async function saveProfile() {
     const rawName = document.getElementById('prof-name').value;
     const validation = validateName(rawName);
@@ -7337,7 +7480,7 @@ async function saveProfile() {
     let fa = myAvatar;
     if (src.startsWith('data:image')) {
         if (myRole === 'user') { alert("⛔"); return; }
-        try { const b = await (await fetch(src)).blob(), f = new File([b], "avatar.jpg", { type: "image/jpeg" }), u = await uploadCloudinary(f); if (u) fa = u; } catch (e) { alert("فشل الرفع"); return; }
+        try { const b = await (await fetch(src)).blob(), f = new File([b], "avatar.jpg", { type: "image/jpeg" }), u = await (typeof fbUploadAvatar === 'function' ? fbUploadAvatar(f) : uploadCloudinary(f)); if (u) { fa = u; try { fbWarmMyAvatar(); } catch (ia2) {} } } catch (e) { alert("فشل الرفع" + (e && e.message ? (': ' + e.message) : '')); return; }   /* ✅ (v57F) رفع الأفاتار عبر الجسر نفسه بضغط مخصص صغير */
     }
     myName = n; myAvatar = fa;
     localStorage.setItem("name", myName); localStorage.setItem("avatar", myAvatar);
@@ -7391,7 +7534,7 @@ function renderStatuses() {
         const c = document.createElement('div');
         c.className = 'status-user-card ' + (hasUnseen ? 'unseen' : 'seen');
         c.onclick = () => viewUserStatuses(uid, d.statuses);
-        c.innerHTML = '<div class="status-avatar-wrapper"><img src="' + da + '" class="status-avatar" onclick="event.stopPropagation();openViewer(\'' + escJsAttr(da) + '\',\'image\',\'' + escJsAttr(dn) + '\')"><div class="status-ring"></div></div><div class="status-user-info"><div class="status-username">' + escapeHtml(dn) + (isMine ? '<span style="font-size:10px;color:#999;font-family:var(--font-main);">(حالتي)</span>' : '') + '</div><div class="status-time">' + formatDateShort(ls.time) + '</div><div class="status-preview">' + (ls.text || '📸') + '</div></div>' + (ts > 1 ? '<div class="status-count ' + (hasUnseen ? '' : 'seen') + '">' + ts + '</div>' : '');
+        c.innerHTML = '<div class="status-avatar-wrapper"><img src="' + da + '" class="status-avatar" onerror="fbImgErr(this)" onclick="event.stopPropagation();openViewer(\'' + escJsAttr(da) + '\',\'image\',\'' + escJsAttr(dn) + '\')"><div class="status-ring"></div></div><div class="status-user-info"><div class="status-username">' + escapeHtml(dn) + (isMine ? '<span style="font-size:10px;color:#999;font-family:var(--font-main);">(حالتي)</span>' : '') + '</div><div class="status-time">' + formatDateShort(ls.time) + '</div><div class="status-preview">' + (ls.text || '📸') + '</div></div>' + (ts > 1 ? '<div class="status-count ' + (hasUnseen ? '' : 'seen') + '">' + ts + '</div>' : '');
         l.appendChild(c);
     });
 }
@@ -7494,7 +7637,7 @@ function renderNotifications() {
         else if (n.type === 'new_report') { notifTitle = '🚩 بلاغ جديد'; notifBody = 'على: ' + (n.targetName || 'مجهول'); notifIcon = '🚩'; }
         else if (n.type === 'mark_hit') { notifTitle = '🏷️ كشف علامة سرية!'; notifBody = '«' + escapeHtml(String(n.hitName || 'مجهول')) + '» دخل بحساب مرتبط بالجهاز الموسوم «' + escapeHtml(String(n.markLabel || '')) + '» — ' + formatDate(n.time); notifIcon = '🏷️'; }   /* ✅ (v51F) كشف العلامة السرية — العائد بحساب جديد */
         else { notifTitle = '👁️ ' + escapeHtml(fn) + ' شاهد حالتك'; notifIcon = '📸'; }
-        d.innerHTML = '<div class="user-info" style="flex:1;"><img src="' + fa + '" class="user-avatar" onclick="event.stopPropagation();openViewer(\'' + safeFa + '\',\'image\',\'' + safeFn + '\')"><div class="user-details"><h4>' + notifIcon + ' ' + notifTitle + '</h4><div style="font-size:10px;color:#777;font-family:var(--font-main);">' + notifBody + '</div></div></div><div style="display:flex;align-items:center;gap:4px;"><span style="font-size:15px;color:var(--primary);">' + notifIcon + '</span></div>';
+        d.innerHTML = '<div class="user-info" style="flex:1;"><img src="' + fa + '" class="user-avatar" onerror="fbImgErr(this)" onclick="event.stopPropagation();openViewer(\'' + safeFa + '\',\'image\',\'' + safeFn + '\')"><div class="user-details"><h4>' + notifIcon + ' ' + notifTitle + '</h4><div style="font-size:10px;color:#777;font-family:var(--font-main);">' + notifBody + '</div></div></div><div style="display:flex;align-items:center;gap:4px;"><span style="font-size:15px;color:var(--primary);">' + notifIcon + '</span></div>';
         d.appendChild(db2);
         l.appendChild(d);
     });
@@ -7694,11 +7837,11 @@ function renderDMMonitorContent() {
     if (currentDMMonitorTab === 'chats') {
         const chats = dmMonitorDataCache.chats || [];
         if (chats.length === 0) { content.innerHTML = '<div style="text-align:center;padding:40px 20px;color:#999;font-family:var(--font-main);font-size:14px;">📭 لا توجد محادثات</div>'; return; }
-        chats.forEach(c => { const div = document.createElement('div'); div.className = 'dm-monitor-card'; div.dataset.search = (c.u1Name + ' ' + c.u2Name).toLowerCase(); div.innerHTML = `<div class="dm-users" style="flex:0 0 auto;"><img src="${c.u1Av || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'" style="width:40px;height:40px;"><span class="dm-arrow">↔</span><img src="${c.u2Av || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'" style="width:40px;height:40px;"></div><div class="dm-users" style="flex:1;overflow:hidden;gap:8px;"><div class="dm-names" style="flex:1;min-width:0;"><span style="font-size:13px;font-weight:700;">${escapeHtml(c.u1Name)} ↔ ${escapeHtml(c.u2Name)}</span><span class="dm-last-msg" style="font-size:11px;color:#888;">${escapeHtml(c.lastMsg || 'لا توجد رسائل')}</span></div></div>`; div.onclick = () => viewMonitoredChat(c.chatId, c.u1Name, c.u2Name); content.appendChild(div); });
+        chats.forEach(c => { const div = document.createElement('div'); div.className = 'dm-monitor-card'; div.dataset.search = (c.u1Name + ' ' + c.u2Name).toLowerCase(); div.innerHTML = `<div class="dm-users" style="flex:0 0 auto;"><img src="${c.u1Av || DEFAULT_ICON}" onerror="fbImgErr(this)" style="width:40px;height:40px;"><span class="dm-arrow">↔</span><img src="${c.u2Av || DEFAULT_ICON}" onerror="fbImgErr(this)" style="width:40px;height:40px;"></div><div class="dm-users" style="flex:1;overflow:hidden;gap:8px;"><div class="dm-names" style="flex:1;min-width:0;"><span style="font-size:13px;font-weight:700;">${escapeHtml(c.u1Name)} ↔ ${escapeHtml(c.u2Name)}</span><span class="dm-last-msg" style="font-size:11px;color:#888;">${escapeHtml(c.lastMsg || 'لا توجد رسائل')}</span></div></div>`; div.onclick = () => viewMonitoredChat(c.chatId, c.u1Name, c.u2Name); content.appendChild(div); });
     } else {
         const users = dmMonitorDataCache.allUsers || [];
         if (users.length === 0) { content.innerHTML = '<div style="text-align:center;padding:40px 20px;color:#999;font-family:var(--font-main);font-size:14px;">📭 لا يوجد مستخدمون</div>'; return; }
-        users.forEach(u => { const roleLabel = { owner: '👑 مالك', manager: '💎 مدير', mod: '🛡️ مشرف', trusted: '✅ موثوق', user: '👤 عادي' }[u.role] || '👤 عادي'; const canDM = canUserDM(u.uid, u.role); const statusText = canDM ? '💌 الخاص مفتوح' : '🔒 الخاص مغلق'; const statusColor = canDM ? '#4caf50' : '#ef5350'; const isOnline = isUserOnline(u); const div = document.createElement('div'); div.className = 'dm-monitor-card'; div.dataset.search = (u.name || '').toLowerCase(); div.innerHTML = `<div class="dm-users" style="flex:0 0 auto;position:relative;"><img src="${u.avatar || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'" style="width:44px;height:44px;">${isOnline ? '<span style="position:absolute;bottom:0;right:0;width:12px;height:12px;background:#25D366;border:2px solid #fff;border-radius:50%;"></span>' : ''}</div><div class="dm-users" style="flex:1;overflow:hidden;gap:8px;"><div class="dm-names" style="flex:1;min-width:0;"><span style="font-size:13px;font-weight:700;">${escapeHtml(u.name)} <span style="font-size:10px;color:#999;font-weight:400;">${roleLabel}</span></span><span class="dm-last-msg" style="color:${statusColor};font-weight:700;font-size:11px;">${statusText}</span></div></div>`; content.appendChild(div); });
+        users.forEach(u => { const roleLabel = { owner: '👑 مالك', manager: '💎 مدير', mod: '🛡️ مشرف', trusted: '✅ موثوق', user: '👤 عادي' }[u.role] || '👤 عادي'; const canDM = canUserDM(u.uid, u.role); const statusText = canDM ? '💌 الخاص مفتوح' : '🔒 الخاص مغلق'; const statusColor = canDM ? '#4caf50' : '#ef5350'; const isOnline = isUserOnline(u); const div = document.createElement('div'); div.className = 'dm-monitor-card'; div.dataset.search = (u.name || '').toLowerCase(); div.innerHTML = `<div class="dm-users" style="flex:0 0 auto;position:relative;"><img src="${u.avatar || DEFAULT_ICON}" onerror="fbImgErr(this)" style="width:44px;height:44px;">${isOnline ? '<span style="position:absolute;bottom:0;right:0;width:12px;height:12px;background:#25D366;border:2px solid #fff;border-radius:50%;"></span>' : ''}</div><div class="dm-users" style="flex:1;overflow:hidden;gap:8px;"><div class="dm-names" style="flex:1;min-width:0;"><span style="font-size:13px;font-weight:700;">${escapeHtml(u.name)} <span style="font-size:10px;color:#999;font-weight:400;">${roleLabel}</span></span><span class="dm-last-msg" style="color:${statusColor};font-weight:700;font-size:11px;">${statusText}</span></div></div>`; content.appendChild(div); });
     }
 }
 async function renderDMMonitor() {
@@ -7756,7 +7899,7 @@ async function viewMonitoredChat(chatId, name1, name2) {
             if (m.replyTo && m.replyTo.sender) replyHtml = '<div class="monitor-reply-info"><div class="mr-sender">↩ ' + escapeHtml(m.replyTo.sender) + '</div><div class="mr-text">' + escapeHtml(m.replyTo.text || '📎 وسائط') + '</div></div>';
             const div = document.createElement('div');
             div.className = 'monitor-msg-row ' + (isMine ? 'mine' : 'others');
-            div.innerHTML = '<div class="monitor-bubble ' + (isMine ? 'mine' : 'others') + '"><div class="msg-header"><img src="' + escapeHtml(senderInfo.avatar) + '" onerror="this.src=\'' + DEFAULT_ICON + '\'"><strong>' + escapeHtml(senderInfo.name) + '</strong></div>' + replyHtml + (m.text ? '<div>' + escapeHtml(m.text) + '</div>' : '') + mediaHtml + '<div class="monitor-time">' + formatTime(t) + '</div></div>';
+            div.innerHTML = '<div class="monitor-bubble ' + (isMine ? 'mine' : 'others') + '"><div class="msg-header"><img src="' + escapeHtml(senderInfo.avatar) + '" onerror="fbImgErr(this)"><strong>' + escapeHtml(senderInfo.name) + '</strong></div>' + replyHtml + (m.text ? '<div>' + escapeHtml(m.text) + '</div>' : '') + mediaHtml + '<div class="monitor-time">' + formatTime(t) + '</div></div>';
             body.appendChild(div);
         });
         body.scrollTop = body.scrollHeight;
@@ -7772,7 +7915,7 @@ function openColorControl(uid) {
     colorTargetUid = uid;
     const u = allUsersData[uid] || {};
     const n = u.name || 'مجهول'; const av = u.avatar || DEFAULT_ICON; const r = u.role || 'user';
-    document.getElementById('color-target-avatar').src = av;
+    { const _cov = document.getElementById('color-target-avatar'); if (_cov) { _cov.onerror = fbImgErr; if (_cov.__fbsrc !== av) fbSetImgRef(_cov, av); } }   /* ✅ (v57F) */
     document.getElementById('color-target-name').textContent = n;
     document.getElementById('color-target-role').textContent = 'رتبة: ' + getRoleLabel(r);
     const cc = getColor(uid); const cg = getGlow(uid); const ca = getNameAnim(uid);
@@ -7857,8 +8000,8 @@ function listenWarnings() {
 }
 function isWarningTargetForMe(w) { if (!w || !w.target) return false; if (w.senderUid === myFP) return false; const t = w.target, tt = t.type; if (tt === 'all') return true; if (tt === 'role') return myRole === t.value; if (tt === 'user') return myFP === t.value; if (tt === 'new_users') { const myCreatedAt = Number(allUsersData[myFP]?.createdAt) || 0; return myCreatedAt > Number(w.time || 0); } return false; }
 function showWarningOverlay(w) {
-    document.getElementById('warning-sender-avatar').src = w.senderAvatar || DEFAULT_ICON;
-    document.getElementById('warning-sender-avatar').onerror = function() { this.src = DEFAULT_ICON; };
+    const _wav = document.getElementById('warning-sender-avatar'), _wavS = w.senderAvatar || DEFAULT_ICON;
+    if (_wav) { _wav.onerror = fbImgErr; if (_wav.__fbsrc !== _wavS) fbSetImgRef(_wav, _wavS); }   /* ✅ (v57F) */
     document.getElementById('warning-sender-name').textContent = w.senderName || 'مجهول';
     document.getElementById('warning-sender-role').textContent = getRoleLabel(w.senderRole || 'owner');
     document.getElementById('warning-message-box').textContent = w.message || '';
@@ -8146,7 +8289,7 @@ function showChatAlert(alert) {
     const box = document.getElementById('chat-messages'); if (!box) return;
     const div = document.createElement('div'); div.className = 'alert-msg-row'; div.id = 'alert-' + alert.id; div.dataset.alertId = alert.id;
     const targetLabel = alert.target === 'all' ? '🌍 للجميع' : ('👤 لـ ' + (alert.targetName || 'مستخدم'));
-    div.innerHTML = `<div class="alert-bubble"><div class="alert-title">🚨 تنبيه رسمي 🚨</div><div class="alert-text">${escapeHtml(alert.text)}</div><div class="alert-sender-info"><img src="${alert.senderAvatar || DEFAULT_ICON}" onerror="this.src='${DEFAULT_ICON}'"><span>من: <strong>${escapeHtml(alert.sender || 'المالك')}</strong></span></div><div class="alert-target">${targetLabel}</div></div>`;
+    div.innerHTML = `<div class="alert-bubble"><div class="alert-title">🚨 تنبيه رسمي 🚨</div><div class="alert-text">${escapeHtml(alert.text)}</div><div class="alert-sender-info"><img src="${alert.senderAvatar || DEFAULT_ICON}" onerror="fbImgErr(this)"><span>من: <strong>${escapeHtml(alert.sender || 'المالك')}</strong></span></div><div class="alert-target">${targetLabel}</div></div>`;
     box.appendChild(div);
     setTimeout(() => { box.scrollTop = box.scrollHeight; }, 50);
 }
